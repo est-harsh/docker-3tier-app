@@ -1,0 +1,78 @@
+# All runtime configuration is read from the .env file.
+# Never commit .env – commit only .env.example.
+
+services:
+
+  # ── Tier 3: Database ─────────────────────────────────────────────────────────
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE:      ${MYSQL_DATABASE}
+      MYSQL_USER:          ${MYSQL_USER}
+      MYSQL_PASSWORD:      ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - app_network
+    healthcheck:
+      # mysqladmin ping with auth; $$ escapes $ so it's evaluated inside the container shell
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+    restart: unless-stopped
+
+  # ── Tier 2: Backend API ───────────────────────────────────────────────────────
+  backend:
+    build: ./backend
+    environment:
+      DB_HOST:     db
+      DB_PORT:     3306
+      DB_NAME:     ${MYSQL_DATABASE}
+      DB_USER:     ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      PORT:        5000
+    networks:
+      - app_network
+    depends_on:
+      db:
+        condition: service_healthy   # waits for MySQL healthcheck to pass
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  # ── Tier 1: Frontend (Nginx) ──────────────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:8080"    # host:container  (nginx listens on 8080 as non-root)
+    environment:
+      BACKEND_URL: ${BACKEND_URL}   # e.g. backend:5000  (no http:// prefix)
+    networks:
+      - app_network
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+
+# ── Named volume for MySQL persistence ───────────────────────────────────────
+volumes:
+  mysql_data:
+
+# ── Isolated bridge network (services address each other by service name) ─────
+networks:
+  app_network:
+    driver: bridge

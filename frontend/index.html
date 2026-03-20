@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FiftyFive Technologies – 3-Tier App</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      padding: 2rem;
+    }
+    h1 { font-size: 1.8rem; color: #38bdf8; letter-spacing: .5px; }
+    p.subtitle { color: #94a3b8; font-size: .95rem; }
+    .cards {
+      display: flex;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.4rem 1.8rem;
+      min-width: 240px;
+      max-width: 320px;
+    }
+    .card h2 { font-size: 1rem; color: #7dd3fc; margin-bottom: .6rem; }
+    .card pre {
+      font-size: .82rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cbd5e1;
+    }
+    .badge {
+      display: inline-block;
+      padding: .15rem .55rem;
+      border-radius: 999px;
+      font-size: .75rem;
+      font-weight: 600;
+      margin-bottom: .5rem;
+    }
+    .ok  { background: #166534; color: #bbf7d0; }
+    .err { background: #7f1d1d; color: #fecaca; }
+    .loading { background: #1e3a5f; color: #bae6fd; }
+    footer { color: #475569; font-size: .8rem; margin-top: .5rem; }
+  </style>
+</head>
+<body>
+  <h1>🐳 Docker 3-Tier Application</h1>
+  <p class="subtitle">Nginx &rarr; Python/Flask &rarr; MySQL</p>
+
+  <div class="cards">
+    <div class="card">
+      <h2>Backend API &nbsp;<code>GET /api/</code></h2>
+      <span id="api-badge" class="badge loading">loading…</span>
+      <pre id="api-out"></pre>
+    </div>
+    <div class="card">
+      <h2>DB Health &nbsp;<code>GET /api/health</code></h2>
+      <span id="health-badge" class="badge loading">loading…</span>
+      <pre id="health-out"></pre>
+    </div>
+  </div>
+
+  <footer>FiftyFive Technologies – DevOps Intern Assignment</footer>
+
+  <script>
+    async function probe(url, badgeId, outId) {
+      const badge = document.getElementById(badgeId);
+      const out   = document.getElementById(outId);
+      try {
+        const res  = await fetch(url);
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+        badge.textContent = res.ok ? 'OK ' + res.status : 'Error ' + res.status;
+        badge.className = 'badge ' + (res.ok ? 'ok' : 'err');
+      } catch (e) {
+        out.textContent = String(e);
+        badge.textContent = 'unreachable';
+        badge.className = 'badge err';
+      }
+    }
+    probe('/api/',       'api-badge',    'api-out');
+    probe('/api/health', 'health-badge', 'health-out');
+  </script>
+</body>
+</html>
